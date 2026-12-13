@@ -1,5 +1,6 @@
 package com.fathzer.sync4j.pcloud.test;
 
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -20,28 +21,38 @@ import com.fathzer.sync4j.sync.Event.CopyFileAction;
 import com.fathzer.sync4j.sync.parameters.SyncParameters;
 import com.fathzer.sync4j.sync.parameters.FileComparator;
 
-public class SynchroTest {
+/**
+ * Manual demo that synchronizes a pCloud folder to a local folder.
+ * <br>Usage: <code>SynchroDemo [source [destination]]</code>
+ * <ul>
+ * <li><code>source</code>: the path of the pCloud folder (default is {@value #DEFAULT_SOURCE}).</li>
+ * <li><code>destination</code>: the local folder, which must exist (default is {@value #DEFAULT_DESTINATION}). A leading <code>~</code> is the user home.</li>
+ * </ul>
+ * The access token is read from the <code>PCLOUD_TOKEN</code> environment variable.
+ * <br><b>Warning:</b> the files of the destination that are not in the source are deleted.
+ */
+public class SynchroDemo {
+    private static final String DEFAULT_SOURCE = "/PhotosJM/2002";
+    private static final String DEFAULT_DESTINATION = "~/tmp/PhotosJM/2002";
+
     public static void main(String[] args) throws Exception {
+        final String sourcePath = args.length > 0 ? args[0] : DEFAULT_SOURCE;
+        final Path destinationPath = toPath(args.length > 1 ? args[1] : DEFAULT_DESTINATION);
+
         try (Watcher watcher = new Watcher()) {
             SyncParameters params = new SyncParameters()
-//                .dryRun(true)
                 .fileComparator(FileComparator.of(List.of(FileComparator.SIZE, FileComparator.MOD_DATE, FileComparator.hash(HashAlgorithm.SHA1))))
                 .eventListener(watcher)
-                // .errorManager((e, action) -> {
-                //    System.out.println("Error: on " + action + " with " + e.getMessage());
-                //    return false;
-                // })
             ;
             params.performance()
-//                .fastList(true)
                 .maxWalkThreads(4)
                 .maxCopyThreads(5)
                 .maxComparisonThreads(8)
             ;
 
-            try (FileProvider local = new LocalProvider(Paths.get("/home/jma/tmp")); FileProvider pCloud = new PCloudProvider(Zone.US, System.getenv("PCLOUD_TOKEN"), "")) {
-                Folder source = pCloud.get("/PhotosJM/2002").asFolder();
-                Folder target = local.get("/PhotosJM/2002").asFolder();
+            try (FileProvider local = new LocalProvider(destinationPath); FileProvider pCloud = new PCloudProvider(Zone.US, System.getenv("PCLOUD_TOKEN"), "")) {
+                Folder source = pCloud.get(sourcePath).asFolder();
+                Folder target = local.get(FileProvider.ROOT_PATH).asFolder();
                 try (Synchronization synchronizer = new Synchronization(source, target, params)) {
                     watcher.setSynchronizer(synchronizer);
                     final long start = System.currentTimeMillis();
@@ -55,6 +66,14 @@ public class SynchroTest {
             }
         }
         System.out.println("Bye at " + System.currentTimeMillis());
+    }
+
+    /** Converts a string to a path, replacing a leading <code>~</code> by the user home (the shell does not do it in all cases). */
+    private static Path toPath(String path) {
+        if (path.equals("~") || path.startsWith("~/")) {
+            return Paths.get(System.getProperty("user.home") + path.substring(1));
+        }
+        return Paths.get(path);
     }
 
     private static class Watcher implements Consumer<Event>, AutoCloseable {

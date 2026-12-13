@@ -9,24 +9,18 @@ import com.pcloud.sdk.RemoteFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.text.DateFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Date;
 import java.util.Locale;
-import java.util.TimeZone;
 
 /**
  * Utility class for parsing RemoteFile instance compatible with the pCloud sdk.
  */
 public class JsonUtils {
-    private static final String PCLOUD_DATE_FORMAT = "EEE, dd MMM yyyy HH:mm:ss Z";
-    private static final DateFormat DATE_FORMAT;
-    
-    static {
-        DATE_FORMAT = new SimpleDateFormat(PCLOUD_DATE_FORMAT, Locale.US);
-        DATE_FORMAT.setTimeZone(TimeZone.getTimeZone("UTC"));
-    }
+    // Thread-safe: files are uploaded in parallel
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("EEE, d MMM yyyy HH:mm:ss Z", Locale.US);
 
     private JsonUtils() {
         // Utility class - prevent instantiation
@@ -38,9 +32,9 @@ public class JsonUtils {
      * @param jsonObject The JSON object containing the file metadata
      * @param apiClient The ApiClient instance to associate with the file
      * @return A RealRemoteFile instance populated with the metadata
-     * @throws IOException if parsing fails
+     * @throws UncheckedIOException if parsing fails
      */
-    private static RemoteFile parseFile(JsonObject jsonObject, ApiClient apiClient) throws IOException {
+    private static RemoteFile parseFile(JsonObject jsonObject, ApiClient apiClient) {
         if (jsonObject == null) {
             throw new IllegalArgumentException("JSON object cannot be null");
         }
@@ -50,8 +44,8 @@ public class JsonUtils {
                 .registerTypeAdapter(RealRemoteFile.class, new RealRemoteFile.InstanceCreator(apiClient))
                 .registerTypeAdapter(Date.class, (JsonDeserializer<Date>) (json, typeOfT, context) -> {
                     try {
-                        return DATE_FORMAT.parse(json.getAsString());
-                    } catch (ParseException e) {
+                        return Date.from(ZonedDateTime.parse(json.getAsString(), DATE_FORMAT).toInstant());
+                    } catch (DateTimeParseException e) {
                         throw new UncheckedIOException(new IOException(e));
                     }
                 })
