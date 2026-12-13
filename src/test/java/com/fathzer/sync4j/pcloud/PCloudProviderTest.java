@@ -77,7 +77,8 @@ class PCloudProviderTest extends AbstractFileProviderTest {
     }
 
     @Override
-    protected FileProvider createFileProvider(TestInfo testInfo) throws IOException {
+    // False positive: the parameter is imposed by the overridden method AbstractFileProviderTest.createFileProvider
+    protected FileProvider createFileProvider(@SuppressWarnings("java:S2924") TestInfo testInfo) throws IOException {
         assumeFalse(hasCleanupFailure, "Previous test failed to clean up, prevent creating new test folder");
         testFolder = getPCloud().mkdir(0, TEST_FOLDER_PREFIX + System.currentTimeMillis());
         return new PCloudProvider(getZone(), System.getProperty("pcloud.token"), "/"+testFolder.name());
