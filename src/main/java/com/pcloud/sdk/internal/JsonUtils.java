@@ -39,6 +39,8 @@ public class JsonUtils {
             throw new IllegalArgumentException("JSON object cannot be null");
         }
 
+        // False positive: java:S2143, java.util.Date is imposed by the pCloud SDK (dates are parsed with java.time).
+        // Sonar still reports it: it is a file level issue, which an annotation can't suppress.
         // Create a new Gson instance with the provided ApiClient for this specific conversion
         Gson gson = new GsonBuilder()
                 .registerTypeAdapter(RealRemoteFile.class, new RealRemoteFile.InstanceCreator(apiClient))
